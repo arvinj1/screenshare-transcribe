@@ -150,7 +150,7 @@ export function useTabAudioCapture(): UseTabAudioCaptureReturn {
     void getWhisperClient().load().catch(err => {
       if (!sinkRef.current.isCurrent(generation)) return
       const message = err instanceof Error ? err.message : 'Could not load the on-device speech model'
-      setTabAudioError(message)
+      if (message !== 'Transcription cancelled') setTabAudioError(message)
     })
 
     try {

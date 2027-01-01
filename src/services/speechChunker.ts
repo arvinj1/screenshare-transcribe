@@ -56,7 +56,7 @@ export class SpeechChunker {
     this.silenceSamples = msToSamples(options.silenceMs ?? DEFAULTS.silenceMs, this.sampleRate)
     this.minChunkSamples = msToSamples(options.minChunkMs ?? DEFAULTS.minChunkMs, this.sampleRate)
     this.maxChunkSamples = msToSamples(options.maxChunkMs ?? DEFAULTS.maxChunkMs, this.sampleRate)
-    this.overlapSamples = msToSamples(options.overlapMs ?? DEFAULTS.overlapMs, this.sampleRate)
+    this.overlapSamples = msToSamples(options.overlapMs ?? DEFAULTS.overlapMs, this.sampleRate, 0)
     this.now = options.now ?? Date.now
   }
 
@@ -133,8 +133,9 @@ export class SpeechChunker {
   }
 }
 
-function msToSamples(ms: number, sampleRate: number): number {
-  return Math.max(1, Math.round((ms / 1000) * sampleRate))
+function msToSamples(ms: number, sampleRate: number, minimum = 1): number {
+  if (ms <= 0) return 0
+  return Math.max(minimum, Math.round((ms / 1000) * sampleRate))
 }
 
 function samplesToMs(samples: number, sampleRate: number): number {

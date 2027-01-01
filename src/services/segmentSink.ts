@@ -23,10 +23,11 @@ export class SegmentSink {
     this.sink?.(segment)
   }
 
-  /** Clear the callback only if this stop still belongs to the active session. */
+  /** Clear the callback and retire this generation if it is still active. */
   end(generation: number): boolean {
     if (generation !== this.generation) return false
     this.sink = null
+    this.generation += 1
     return true
   }
 }

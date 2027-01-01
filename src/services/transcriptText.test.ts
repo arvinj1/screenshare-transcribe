@@ -31,8 +31,10 @@ describe('transcriptText', () => {
   it('drops a Both-mode line when the other source already heard the same sentence', () => {
     const existing = [segment({ id: 't', timestamp: 1000, text: 'Welcome to the lecture.', source: 'tab' })]
     const mic = segment({ id: 'm', timestamp: 1800, text: 'Welcome to the lecture', source: 'mic' })
-    const later = segment({ id: 'n', timestamp: 9000, text: 'Welcome to the lecture', source: 'mic' })
+    const later = segment({ id: 'n', timestamp: 10_000, text: 'Welcome to the lecture', source: 'mic' })
     expect(isDuplicateAcrossSources(existing, mic)).toBe(true)
     expect(isDuplicateAcrossSources(existing, later)).toBe(false)
+    const delayedMic = segment({ id: 'd', timestamp: 6500, text: 'Welcome to the lecture', source: 'mic' })
+    expect(isDuplicateAcrossSources(existing, delayedMic)).toBe(true)
   })
 })

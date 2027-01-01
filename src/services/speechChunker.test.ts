@@ -42,14 +42,19 @@ describe('SpeechChunker', () => {
       silenceMs: 400,
     })
 
-    const first = chunker.push(tone(8000)) // 500 ms
+    const ramp = (start: number, count: number) => {
+      const frame = new Float32Array(count)
+      for (let i = 0; i < count; i++) frame[i] = 0.2 + ((start + i) % 50) / 1000
+      return frame
+    }
+
+    const first = chunker.push(ramp(0, 8000)) // 500 ms
     expect(first).toHaveLength(1)
-    const second = chunker.push(tone(8000))
+    const second = chunker.push(ramp(8000, 8000))
     expect(second).toHaveLength(1)
-    expect(first[0].samples.length).toBeGreaterThanOrEqual(8000)
-    expect(second[0].samples.length).toBeGreaterThanOrEqual(8000)
-    // A kept overlap would make the second chunk start before the first one ended.
-    expect(second[0].startedAt).toBeGreaterThanOrEqual(first[0].endedAt - 1)
+    // A kept tail would make the next chunk start with the previous chunk's last sample.
+    expect(second[0].samples[0]).toBe(ramp(8000, 1)[0])
+    expect(second[0].samples[0]).not.toBe(first[0].samples[first[0].samples.length - 1])
   })
 
   it('flushes leftover speech when the session stops', () => {

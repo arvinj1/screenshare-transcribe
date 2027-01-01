@@ -36,7 +36,7 @@ type ProgressEvent = {
   message?: string
 }
 
-const STOP_WAIT_MS = 12_000
+const STOP_WAIT_MS = 180_000
 
 export class WhisperClient {
   private worker: WhisperWorkerLike | null = null

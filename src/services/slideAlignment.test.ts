@@ -55,4 +55,17 @@ describe('buildSlides', () => {
     expect(slides[0].audioText).toBe('The price is twelve dollars')
     expect(slides[1].audioText).toBe('')
   })
+
+  it('keeps a mic line on the slide where speech started, even if the final result arrives later', () => {
+    const results = [
+      ocr(2, 10_000, 'Pricing slide'),
+      ocr(3, 13_000, 'Roadmap slide'),
+    ]
+    const slides = buildSlides(results, [
+      speech(10_400, 'The price is twelve dollars'),
+    ], 16_000)
+
+    expect(slides[0].audioText).toBe('The price is twelve dollars')
+    expect(slides[1].audioText).toBe('')
+  })
 })

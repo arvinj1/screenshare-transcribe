@@ -44,6 +44,7 @@ function App() {
   const prevSharingRef = useRef(false)
   const sessionSavedRef = useRef(false)
   const audioSegmentsRef = useRef<AudioSegment[]>([])
+  const sessionGenerationRef = useRef(0)
 
   const { mediaStream, isSharing, hasDisplayAudio, error, startCapture, stopCapture } = useScreenCapture()
   const { results, isProcessing, slideCount, sessionStart, processFrame, clearResults } = useOCR()
@@ -77,6 +78,13 @@ function App() {
       return next
     })
   }, [])
+
+  const rememberSegmentForSession = useCallback((generation: number) => {
+    return (segment: AudioSegment) => {
+      if (generation !== sessionGenerationRef.current) return
+      rememberSegment(segment)
+    }
+  }, [rememberSegment])
 
   const handleAudioSourceChange = useCallback((source: AudioSource) => {
     setAudioSource(source)
@@ -127,11 +135,12 @@ function App() {
   // Start the chosen speech source when screen sharing starts (screen-ocr mode only)
   useEffect(() => {
     if (isSharing && mode === 'screen-ocr') {
+      const onSegment = rememberSegmentForSession(sessionGenerationRef.current)
       if (needsMic(audioSource)) {
-        startAudio(rememberSegment)
+        startAudio(onSegment)
       }
       if (needsDisplayAudio(audioSource) && mediaStream) {
-        void startTabAudio(mediaStream, rememberSegment)
+        void startTabAudio(mediaStream, onSegment)
       }
     }
     return () => {
@@ -140,7 +149,7 @@ function App() {
         void stopTabAudio()
       }
     }
-  }, [isSharing, mode, audioSource, mediaStream, startAudio, stopAudio, startTabAudio, stopTabAudio, rememberSegment])
+  }, [isSharing, mode, audioSource, mediaStream, startAudio, stopAudio, startTabAudio, stopTabAudio, rememberSegmentForSession])
 
   // If sharing ends from the browser's own "Stop sharing" control (not our
   // button), still finish the session: stop audio and generate the summary.
@@ -182,11 +191,12 @@ function App() {
   const handleStartAudioOnly = useCallback(() => {
     audioOnlyStartRef.current = Date.now()
     sessionSavedRef.current = false
+    sessionGenerationRef.current += 1
     audioSegmentsRef.current = []
     setAudioSegments([])
     setIsRecordingAudio(true)
-    startAudio(rememberSegment)
-  }, [startAudio, rememberSegment])
+    startAudio(rememberSegmentForSession(sessionGenerationRef.current))
+  }, [startAudio, rememberSegmentForSession])
 
   // Audio-only mode: stop recording
   const handleStopAudioOnly = useCallback(() => {
@@ -198,12 +208,18 @@ function App() {
 
   // Screen-ocr mode: start sharing
   const handleStartSharing = useCallback(() => {
-    summaryHandledRef.current = false
-    sessionSavedRef.current = false
-    audioSegmentsRef.current = []
-    setAudioSegments([])
-    void startCapture({ captureAudio: needsDisplayAudio(audioSource) })
-  }, [startCapture, audioSource])
+    void (async () => {
+      // Finish the previous tab-audio flush before clearing the transcript,
+      // otherwise a late line from that session lands in the new one.
+      await stopTabAudio()
+      sessionGenerationRef.current += 1
+      summaryHandledRef.current = false
+      sessionSavedRef.current = false
+      audioSegmentsRef.current = []
+      setAudioSegments([])
+      await startCapture({ captureAudio: needsDisplayAudio(audioSource) })
+    })()
+  }, [startCapture, stopTabAudio, audioSource])
 
   // Screen-ocr mode: stop sharing
   const handleStop = useCallback(() => {

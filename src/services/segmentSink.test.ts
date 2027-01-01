@@ -23,5 +23,6 @@ describe('SegmentSink', () => {
     expect(first).toEqual(['session one speech'])
     expect(second).toEqual(['session two speech'])
     expect(sink.end(session2)).toBe(true)
+    expect(sink.isCurrent(session2)).toBe(false)
   })
 })

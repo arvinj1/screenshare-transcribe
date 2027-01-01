@@ -53,7 +53,7 @@ export function isSimilarSpeech(a: string, b: string): boolean {
 export function isDuplicateAcrossSources(
   existing: AudioSegment[],
   next: AudioSegment,
-  windowMs = 4000,
+  windowMs = 8000,
 ): boolean {
   if (next.source !== 'mic' && next.source !== 'tab') return false
   const other = next.source === 'mic' ? 'tab' : 'mic'
