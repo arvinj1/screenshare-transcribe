@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react'
-import { displayMediaOptions, streamHasAudio } from '../services/audioSource'
+import { displayMediaOptions, shouldRetryDisplayMediaWithoutAudio, streamHasAudio } from '../services/audioSource'
 
 interface StartCaptureOptions {
   captureAudio?: boolean
@@ -37,9 +37,9 @@ export function useScreenCapture(): UseScreenCaptureReturn {
       try {
         stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(captureAudio))
       } catch (err) {
-        // Some browsers reject audio constraints on getDisplayMedia. Retry
-        // video-only so OCR still works, then report the missing audio.
-        if (!captureAudio) throw err
+        // Retry video-only only when the browser rejected the audio constraint.
+        // Cancelling or denying the picker must not open it a second time.
+        if (!captureAudio || !shouldRetryDisplayMediaWithoutAudio(err)) throw err
         stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(false))
       }
 

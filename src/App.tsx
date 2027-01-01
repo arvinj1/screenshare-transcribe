@@ -22,6 +22,7 @@ import {
   type AudioSource,
 } from './services/audioSource'
 import { getWhisperClient } from './services/whisperClient'
+import { isDuplicateAcrossSources } from './services/transcriptText'
 import type { AppMode, AudioSegment, SavedSession } from './types'
 
 const LONG_SESSION_WARNING_MS = 30 * 60 * 1000
@@ -52,6 +53,7 @@ function App() {
     isListening: tabListening,
     modelStatus,
     modelProgress,
+    modelProgressFile,
     tabAudioError,
     startTabAudio,
     stopTabAudio,
@@ -69,6 +71,7 @@ function App() {
   const rememberSegment = useCallback((segment: AudioSegment) => {
     if (!segment.isFinal) return
     setAudioSegments(prev => {
+      if (isDuplicateAcrossSources(prev, segment)) return prev
       const next = [...prev, segment]
       audioSegmentsRef.current = next
       return next
@@ -113,6 +116,13 @@ function App() {
     onFrame: processFrame,
     isBusy: isProcessing,
   })
+
+  // If the share's audio track ends while video continues, stop tab transcription.
+  useEffect(() => {
+    if (isSharing && captureTabAudio && !hasDisplayAudio) {
+      void stopTabAudio()
+    }
+  }, [isSharing, captureTabAudio, hasDisplayAudio, stopTabAudio])
 
   // Start the chosen speech source when screen sharing starts (screen-ocr mode only)
   useEffect(() => {
@@ -271,7 +281,7 @@ function App() {
 
       {isSharing && captureTabAudio && hasDisplayAudio && modelStatus === 'loading' && (
         <div className="warning-banner">
-          Downloading the on-device speech model{modelProgress > 0 ? ` (${Math.round(modelProgress)}%)` : ''}… Tab audio is being captured and will be transcribed when the model is ready.
+          Downloading the on-device speech model{modelProgress > 0 ? ` (${Math.round(modelProgress)}%)` : ''}{modelProgressFile ? ` · ${modelProgressFile}` : ''}… Tab audio is being captured and will be transcribed when the model is ready.
         </div>
       )}
 

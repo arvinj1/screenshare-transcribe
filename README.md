@@ -241,7 +241,7 @@ Space isn't a concern: a 2-hour session takes well under 1 MB.
 | Screen video and frames | **Never leaves your browser.** OCR runs locally. |
 | OCR text, summaries, history | Stored only in this browser's IndexedDB, until you delete them ([details](#-session-history)). |
 | Microphone audio | Processed by the browser's speech recognition. **In Chrome and Edge this runs on the browser vendor's servers**, not on your device. |
-| Tab / screen audio | Captured from the share and transcribed **on this device** with Whisper. The model is downloaded once from the Hugging Face Hub and cached; the audio itself is not uploaded. |
+| Tab / screen audio | Captured from the share and transcribed **on this device** with Whisper. The first use downloads `onnx-community/whisper-base.en` from the Hugging Face Hub (`huggingface.co`, which may redirect to `hf.co` / Xet hosts) and caches it. The ONNX Runtime WASM files are served from this site, not a third-party CDN. The audio itself is not uploaded. |
 | Slide text and transcript (Claude on) | Sent **once per session, directly from your browser to Anthropic**, with your own API key ([details](#-whose-claude-account-is-used)). Never images, video or audio. Choose *On this device only* in Settings to keep slide text, transcripts and summaries on your device (speech recognition itself still uses your browser's service, see above). |
 | Your API key | Stored only in this browser: session storage by default (gone when the tab closes), or local storage if you tick *Remember on this device*. Sent only to `api.anthropic.com`. |
 

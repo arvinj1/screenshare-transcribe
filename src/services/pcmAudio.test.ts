@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { concatFloat32, mixToMono, padToLength, resampleLinear, rms, sliceTail } from './pcmAudio'
+import { StreamingResampler, concatFloat32, mixToMono, padToLength, resampleLinear, rms, sliceTail } from './pcmAudio'
 
 describe('pcmAudio', () => {
   it('mixes stereo frames down to mono', () => {
@@ -26,6 +26,17 @@ describe('pcmAudio', () => {
     expect(rms(new Float32Array([1, -1, 1, -1]))).toBeCloseTo(1)
     const joined = concatFloat32([new Float32Array([1, 2]), new Float32Array([3])])
     expect(Array.from(joined)).toEqual([1, 2, 3])
+  })
+
+  it('keeps a 16 kHz sample count when resampling 128-sample frames', () => {
+    const resampler = new StreamingResampler(48_000, 16_000)
+    let produced = 0
+    const frames = (48_000 * 10) / 128
+    for (let i = 0; i < frames; i++) {
+      produced += resampler.push(new Float32Array(128)).length
+    }
+    expect(produced).toBeGreaterThan(159_900)
+    expect(produced).toBeLessThan(160_100)
   })
 
   it('pads short clips and keeps a tail for overlap', () => {

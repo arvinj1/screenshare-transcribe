@@ -76,6 +76,15 @@ export function streamHasAudio(stream: MediaStream | null | undefined): boolean 
   return Boolean(stream?.getAudioTracks().some(track => track.readyState !== 'ended'))
 }
 
+/**
+ * Retry video-only capture only when the browser rejected the audio constraint.
+ * A cancelled or denied picker must not open a second time.
+ */
+export function shouldRetryDisplayMediaWithoutAudio(error: unknown): boolean {
+  const name = error instanceof Error ? error.name : ''
+  return name === 'NotSupportedError' || name === 'OverconstrainedError' || name === 'TypeError'
+}
+
 export const NO_TAB_AUDIO_MESSAGE =
   'This share has no audio. In the share picker, tick “Also share tab audio” (or “Share system audio”), then start sharing again. Slide capture is still running.'
 

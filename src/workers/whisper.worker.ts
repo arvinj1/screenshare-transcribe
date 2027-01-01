@@ -4,9 +4,18 @@
  */
 
 import { pipeline, env, type AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers'
+import wasmMjsUrl from '../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs?url'
+import wasmBinUrl from '../../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm?url'
 
 env.allowLocalModels = false
 env.useBrowserCache = true
+// Serve ONNX Runtime from this deploy instead of the jsDelivr default.
+if (env.backends.onnx.wasm) {
+  env.backends.onnx.wasm.wasmPaths = {
+    mjs: wasmMjsUrl,
+    wasm: wasmBinUrl,
+  }
+}
 
 const MODEL_ID = 'onnx-community/whisper-base.en'
 
@@ -35,16 +44,22 @@ async function pickDevice(): Promise<Device> {
   }
 }
 
-function postProgress(progress: number, file?: string): void {
-  post({ type: 'progress', progress, file })
+function postProgress(event: { progress?: number; file?: string; loaded?: number; total?: number }): void {
+  post({
+    type: 'progress',
+    progress: event.progress,
+    file: event.file,
+    loaded: event.loaded,
+    total: event.total,
+  })
 }
 
 async function loadOn(target: Device): Promise<AutomaticSpeechRecognitionPipeline> {
   return pipeline('automatic-speech-recognition', MODEL_ID, {
     device: target,
-    progress_callback: (event: { status?: string; progress?: number; file?: string }) => {
-      if (typeof event.progress === 'number') {
-        postProgress(Math.max(0, Math.min(100, event.progress)), event.file)
+    progress_callback: (event: { status?: string; progress?: number; file?: string; loaded?: number; total?: number }) => {
+      if (typeof event.progress === 'number' || typeof event.loaded === 'number') {
+        postProgress(event)
       }
     },
   }) as Promise<AutomaticSpeechRecognitionPipeline>

@@ -5,6 +5,7 @@ import {
   missingDisplayAudioMessage,
   needsDisplayAudio,
   needsMic,
+  shouldRetryDisplayMediaWithoutAudio,
   streamHasAudio,
 } from './audioSource'
 
@@ -37,6 +38,13 @@ describe('audioSource', () => {
     expect(streamHasAudio({ getAudioTracks: () => [live] } as unknown as MediaStream)).toBe(true)
     expect(streamHasAudio({ getAudioTracks: () => [ended] } as unknown as MediaStream)).toBe(false)
     expect(streamHasAudio({ getAudioTracks: () => [] } as unknown as MediaStream)).toBe(false)
+  })
+
+  it('retries video-only capture only for audio constraint failures', () => {
+    expect(shouldRetryDisplayMediaWithoutAudio(Object.assign(new Error('no'), { name: 'NotSupportedError' }))).toBe(true)
+    expect(shouldRetryDisplayMediaWithoutAudio(Object.assign(new Error('bad'), { name: 'OverconstrainedError' }))).toBe(true)
+    expect(shouldRetryDisplayMediaWithoutAudio(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))).toBe(false)
+    expect(shouldRetryDisplayMediaWithoutAudio(Object.assign(new Error('cancel'), { name: 'AbortError' }))).toBe(false)
   })
 
   it('explains a share with no audio differently for tab-only and both', () => {

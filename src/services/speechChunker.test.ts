@@ -33,11 +33,11 @@ describe('SpeechChunker', () => {
     expect(emitted[0].rms).toBeGreaterThan(0.05)
   })
 
-  it('force-cuts a long utterance and keeps a short overlap', () => {
+  it('force-cuts a long utterance without repeating samples in the next chunk', () => {
     const chunker = new SpeechChunker({
       sampleRate: 16_000,
       maxChunkMs: 500,
-      overlapMs: 100,
+      overlapMs: 0,
       minChunkMs: 200,
       silenceMs: 400,
     })
@@ -46,7 +46,10 @@ describe('SpeechChunker', () => {
     expect(first).toHaveLength(1)
     const second = chunker.push(tone(8000))
     expect(second).toHaveLength(1)
-    expect(second[0].samples.length).toBeGreaterThan(1600)
+    expect(first[0].samples.length).toBeGreaterThanOrEqual(8000)
+    expect(second[0].samples.length).toBeGreaterThanOrEqual(8000)
+    // A kept overlap would make the second chunk start before the first one ended.
+    expect(second[0].startedAt).toBeGreaterThanOrEqual(first[0].endedAt - 1)
   })
 
   it('flushes leftover speech when the session stops', () => {

@@ -31,7 +31,8 @@ const DEFAULTS = {
   silenceMs: 700,
   minChunkMs: 1_200,
   maxChunkMs: 8_000,
-  overlapMs: 300,
+  // No overlap: a kept tail was transcribed again and repeated words in the transcript.
+  overlapMs: 0,
 }
 
 export class SpeechChunker {

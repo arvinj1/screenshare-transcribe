@@ -1,7 +1,8 @@
 import { useState, useCallback, useRef } from 'react'
-import type { OCRResult, AudioSegment, SessionSummary, SlideSummary, AIStatus } from '../types'
+import type { OCRResult, AudioSegment, SessionSummary, AIStatus } from '../types'
 import { extractKeywords } from '../services/textCleaner'
-import { finalTranscript, sortSegmentsByTime } from '../services/transcriptText'
+import { buildSlides } from '../services/slideAlignment'
+import { finalTranscript } from '../services/transcriptText'
 import { inferFromText } from '../services/textInference'
 import { isClaudeReady, CLIENT_LOAD_ERROR, type AISettings } from '../services/aiSettings'
 import type { AIResult } from '../services/aiSummarizer'
@@ -25,72 +26,6 @@ function formatDuration(ms: number): string {
   if (hours > 0) return `${hours}h ${minutes}m ${seconds}s`
   if (minutes > 0) return `${minutes}m ${seconds}s`
   return `${seconds}s`
-}
-
-function buildSlides(results: OCRResult[], audioSegments: AudioSegment[] = [], sessionEnd = Date.now()): SlideSummary[] {
-  const slideMap = new Map<number, OCRResult[]>()
-
-  for (const r of results) {
-    const existing = slideMap.get(r.slideNumber) || []
-    existing.push(r)
-    slideMap.set(r.slideNumber, existing)
-  }
-
-  // Sort slides by number to compute timestamp ranges
-  const slideNumbers = [...slideMap.keys()].sort((a, b) => a - b)
-
-  const slides: SlideSummary[] = []
-  for (let i = 0; i < slideNumbers.length; i++) {
-    const slideNumber = slideNumbers[i]
-    const slideResults = slideMap.get(slideNumber)!
-
-    // Use the longest text capture as representative for the slide
-    const bestCapture = slideResults.reduce((best, r) =>
-      r.text.length > best.text.length ? r : best
-    )
-    const allUrls = [...new Set(slideResults.flatMap(r => r.urls))]
-    const keywords = extractKeywords(bestCapture.text, 5)
-
-    // Compute time range for this slide
-    const slideStart = Math.min(...slideResults.map(r => r.timestamp))
-    const slideEnd = i < slideNumbers.length - 1
-      ? Math.min(...slideMap.get(slideNumbers[i + 1])!.map(r => r.timestamp))
-      : Infinity
-
-    // Gather audio segments that fall within this slide's time range
-    const finalSegments = sortSegmentsByTime(audioSegments.filter(s => s.isFinal))
-    const slideAudio = finalSegments
-      .filter(s => s.timestamp >= slideStart && s.timestamp < slideEnd)
-      .map(s => s.text)
-      .join(' ')
-      .trim()
-
-    slides.push({
-      slideNumber,
-      startTime: slideStart,
-      endTime: Number.isFinite(slideEnd) ? slideEnd : Math.max(sessionEnd, slideStart),
-      captureCount: slideResults.length,
-      text: bestCapture.text,
-      audioText: slideAudio,
-      keywords,
-      urls: allUrls,
-    })
-  }
-
-  // Assign any audio that occurred before the first slide
-  if (slides.length > 0 && results.length > 0) {
-    const firstSlideStart = results[0].timestamp // results are chronological
-    const preAudio = sortSegmentsByTime(audioSegments)
-      .filter(s => s.isFinal && s.timestamp < firstSlideStart)
-      .map(s => s.text)
-      .join(' ')
-      .trim()
-    if (preAudio) {
-      slides[0].audioText = preAudio + (slides[0].audioText ? ' ' + slides[0].audioText : '')
-    }
-  }
-
-  return slides
 }
 
 export function useSummary(aiSettings: AISettings): UseSummaryReturn {
