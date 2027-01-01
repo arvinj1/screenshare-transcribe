@@ -4,6 +4,9 @@ All notable changes to DeckJot. This project uses [semantic versioning](https://
 
 ## [Unreleased]
 
+### App
+- A dismissible banner links to the DeckJot Desktop waitlist. Dismissal is remembered in this browser, and the banner stays hidden while a capture or recording is running.
+
 ### Capture
 - Choose **Mic**, **Tab audio**, or **Both** for Screen+OCR sessions.
 - Shared tab or screen audio is captured with `getDisplayMedia` and transcribed on-device with Whisper (`onnx-community/whisper-base.en` via Transformers.js, WebGPU when available, otherwise WASM).
