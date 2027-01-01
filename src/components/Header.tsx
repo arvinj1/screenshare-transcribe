@@ -1,10 +1,13 @@
-import type { AppMode } from '../types'
+import type { AppMode, AudioSource } from '../types'
 import { isClaudeReady, modelLabel, type AISettings } from '../services/aiSettings'
+import { AudioSourceToggle } from './AudioSourceToggle'
 import { ShareControls } from './ShareControls'
 
 interface HeaderProps {
   mode: AppMode
   onModeChange: (mode: AppMode) => void
+  audioSource: AudioSource
+  onAudioSourceChange: (source: AudioSource) => void
   isActive: boolean
   isSharing: boolean
   slideCount: number
@@ -21,6 +24,8 @@ interface HeaderProps {
 export function Header({
   mode,
   onModeChange,
+  audioSource,
+  onAudioSourceChange,
   isActive,
   isSharing,
   slideCount,
@@ -60,6 +65,13 @@ export function Header({
             Audio Only
           </button>
         </div>
+        {mode === 'screen-ocr' && (
+          <AudioSourceToggle
+            source={audioSource}
+            onChange={onAudioSourceChange}
+            disabled={isActive}
+          />
+        )}
         {mode === 'screen-ocr' && isSharing && slideCount > 0 && (
           <span className="live-slide-count">{slideCount} slide{slideCount !== 1 ? 's' : ''}</span>
         )}

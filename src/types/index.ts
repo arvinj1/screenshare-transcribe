@@ -1,11 +1,15 @@
 export type AppMode = 'screen-ocr' | 'audio-only'
 
+export type { AudioSource } from '../services/audioSource'
+
 export interface AudioSegment {
   id: string
   timestamp: number
   text: string
   isFinal: boolean
   confidence: number
+  /** Where this segment came from; absent on older in-memory sessions */
+  source?: 'mic' | 'tab'
 }
 
 export interface ExtractedEntities {

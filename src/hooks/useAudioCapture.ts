@@ -47,10 +47,12 @@ export function useAudioCapture(): UseAudioCaptureReturn {
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null)
   const onSegmentRef = useRef<((segment: AudioSegment) => void) | null>(null)
   const stoppingRef = useRef(false)
+  const utteranceStartedAtRef = useRef<number | null>(null)
 
   const startAudio = useCallback((onSegment: (segment: AudioSegment) => void) => {
     setAudioError(null)
     stoppingRef.current = false
+    utteranceStartedAtRef.current = null
 
     const SpeechRecognition = getSpeechRecognition()
     if (!SpeechRecognition) {
@@ -71,12 +73,19 @@ export function useAudioCapture(): UseAudioCaptureReturn {
         const transcript = result[0].transcript.trim()
         if (transcript.length === 0) continue
 
+        // Stamp the line when speech started, not when the final result arrived.
+        // Slide windows use frame-capture time, so a late mic stamp lands on the next slide.
+        if (utteranceStartedAtRef.current === null) utteranceStartedAtRef.current = Date.now()
+        const timestamp = utteranceStartedAtRef.current
+        if (result.isFinal) utteranceStartedAtRef.current = null
+
         const segment: AudioSegment = {
           id: crypto.randomUUID(),
-          timestamp: Date.now(),
+          timestamp,
           text: transcript,
           isFinal: result.isFinal,
           confidence: result[0].confidence,
+          source: 'mic',
         }
 
         onSegmentRef.current?.(segment)

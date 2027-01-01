@@ -14,7 +14,7 @@ interface UseOCRReturn {
   isProcessing: boolean
   slideCount: number
   sessionStart: number | null
-  processFrame: (canvas: HTMLCanvasElement) => Promise<void>
+  processFrame: (canvas: HTMLCanvasElement, capturedAt?: number) => Promise<void>
   clearResults: () => void
 }
 
@@ -41,7 +41,7 @@ export function useOCR(): UseOCRReturn {
     }
   }, [])
 
-  const processFrame = useCallback(async (canvas: HTMLCanvasElement) => {
+  const processFrame = useCallback(async (canvas: HTMLCanvasElement, capturedAt = Date.now()) => {
     setIsProcessing(true)
     try {
       const { text: rawText, confidence } = await recognizeImage(canvas)
@@ -51,7 +51,7 @@ export function useOCR(): UseOCRReturn {
 
       if (text.length > 0 && confidence > 20) {
         // Track session start
-        setSessionStart(prev => prev ?? Date.now())
+        setSessionStart(prev => prev ?? capturedAt)
 
         // Detect slide/screen change via text similarity
         const similarity = textSimilarity(lastTextRef.current, text)
@@ -69,7 +69,7 @@ export function useOCR(): UseOCRReturn {
 
         const newResult: OCRResult = {
           id: crypto.randomUUID(),
-          timestamp: Date.now(),
+          timestamp: capturedAt,
           text,
           rawText,
           confidence,

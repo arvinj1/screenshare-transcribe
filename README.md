@@ -44,7 +44,7 @@ Most meeting note-takers only *hear* the meeting. DeckJot also *sees* it: it lin
 |---|---|
 | 🖥️ **Live slide OCR** | Reads the text on screen every few seconds with [Tesseract.js](https://github.com/naptha/tesseract.js), running locally in a Web Worker. |
 | ⚡ **Change detection** | Compares tiny thumbnails first and only runs OCR when the screen actually changed — static slides cost almost nothing. |
-| 🎙️ **Speech, aligned to slides** | Transcribes your microphone with the Web Speech API and attaches each sentence to the slide that was on screen. |
+| 🎙️ **Speech, aligned to slides** | Transcribes the microphone, the shared tab’s audio, or both, and attaches each sentence to the slide that was on screen. Tab audio is transcribed on-device with Whisper. |
 | 🧠 **Instant + Claude notes** | An on-device summary appears the moment you stop. Add your own Anthropic API key in **Settings** and Claude writes **detailed, threaded notes**: an overview of how the session unfolded, notes for every slide pairing what was shown with what was said, themes, decisions, action items with owners, open questions and key numbers. |
 | 🗂️ **Session history** | Every session auto-saves in your browser, with no expiry. Search, rename, reopen, export, delete. [More](#-session-history) |
 | 📤 **Export** | Markdown, JSON, or copy to clipboard — with a per-slide timeline and the full transcript. |
@@ -59,18 +59,20 @@ Most meeting note-takers only *hear* the meeting. DeckJot also *sees* it: it lin
 
 1. Open **[deckjot.vercel.app](https://deckjot.vercel.app)** in **Chrome or Edge** (best speech-recognition support). Nothing to install.
 2. Pick a mode in the header: **Screen+OCR** or **Audio Only**.
-3. Click **Start Sharing** (or **Start Recording** in Audio Only). The share picker opens on **Chrome Tab** — pick the tab with your slides or call.
+3. In **Screen+OCR**, choose **Mic**, **Tab audio**, or **Both**. Use **Tab audio** or **Both** when the speaker is in another tab (Zoom, Meet, Teams, a recorded lecture).
+4. Click **Start Sharing** (or **Start Recording** in Audio Only). The share picker opens on **Chrome Tab** — pick the tab with your slides or call.
    *Sharing a tab gives the cleanest text: there are no browser toolbars or menu bars for OCR to misread.*
-4. Allow the microphone when asked, then present or talk as usual. Text and speech appear live, grouped by slide.
+   *For tab audio, tick **Also share tab audio** in the picker. The first tab-audio session downloads a Whisper model (~80 MB) and caches it.*
+5. Allow the microphone when asked (Mic or Both), then present or watch as usual. Text and speech appear live, grouped by slide.
    *Optional:* open **Settings** first and add your Anthropic API key for Claude-written summaries.
-5. Click **Stop Sharing** (or the browser's own *Stop sharing* bar). Your summary appears, and the session saves to **History**.
+6. Click **Stop Sharing** (or the browser's own *Stop sharing* bar). Your summary appears, and the session saves to **History**.
 
 <details>
 <summary><b>💡 Tips for the best results</b></summary>
 
 - **Share a tab, not a window.** Window and screen capture include the tab strip, address bar and bookmarks, which OCR reads as noise.
 - **Bigger is better.** Present full screen or zoom in; small, low-contrast text is where OCR struggles.
-- **Remote presenter?** Speech comes from your *microphone*, so play their audio through speakers (not headphones) for it to be transcribed.
+- **Remote presenter?** Choose **Tab audio** or **Both**, then tick **Also share tab audio**. Headphones are fine.
 - **Use Claude** (Settings → *Claude, with my API key*) for a much more readable summary of noisy OCR and speech.
 
 </details>
@@ -108,7 +110,9 @@ flowchart LR
         G --> H[(Slide timeline)]
 
         M[🎙️ Microphone] --> N[Web Speech API]
+        T[🔊 Tab / screen audio] --> W[Whisper<br/>on-device]
         N --> O[Final segments<br/>timestamped]
+        W --> O
         O --> H
 
         H --> P[Local summary<br/>heuristics]
@@ -160,7 +164,7 @@ sequenceDiagram
 <summary><b>🔬 Stage-by-stage details</b> — click to expand</summary>
 
 #### 1. Capture
-[`useScreenCapture`](src/hooks/useScreenCapture.ts) calls `getDisplayMedia` with `displaySurface: 'browser'` (the picker opens on tabs) and `selfBrowserSurface: 'exclude'` (you can't accidentally share the app itself). Window and full-screen sharing are still available in the picker.
+[`useScreenCapture`](src/hooks/useScreenCapture.ts) calls `getDisplayMedia` with `displaySurface: 'browser'` (the picker opens on tabs) and `selfBrowserSurface: 'exclude'` (you can't accidentally share the app itself). Window and full-screen sharing are still available in the picker. When **Tab audio** or **Both** is selected, the same call also asks for display audio (`systemAudio: 'include'`). If the user does not tick share-audio, the stream has video only and the app shows a banner.
 
 #### 2. Frame sampling and change detection
 [`useFrameExtractor`](src/hooks/useFrameExtractor.ts) samples the video every 3 s. Before doing any expensive work it draws a **320×180 grayscale thumbnail** and compares it with the last frame that was sent to OCR ([`frameDiff`](src/services/frameDiff.ts)):
@@ -184,7 +188,9 @@ Frames are also skipped while a previous OCR is still running, and OCR re-runs a
 [`useOCR`](src/hooks/useOCR.ts) compares each capture's words with the previous capture (Jaccard similarity). Below **0.4** it's a new slide. URLs, language and entities (emails, phones, dates, numbers, proper nouns) are extracted per capture.
 
 #### 6. Speech
-[`useAudioCapture`](src/hooks/useAudioCapture.ts) runs the Web Speech API continuously (`en-US`) and restarts it automatically when the browser ends a recognition run. Only *final* segments are kept.
+[`useAudioCapture`](src/hooks/useAudioCapture.ts) runs the Web Speech API continuously (`en-US`) for the microphone and restarts it automatically when the browser ends a recognition run. Only *final* segments are kept.
+
+Tab and screen audio cannot go through the Web Speech API, which only listens to the default microphone. [`useTabAudioCapture`](src/hooks/useTabAudioCapture.ts) reads PCM from the display stream, resamples it to 16 kHz, splits it into utterances, and transcribes each chunk in a worker with Whisper. Segment timestamps are the capture time of the chunk, so [`useSummary`](src/hooks/useSummary.ts) can still attach speech to the slide that was on screen.
 
 #### 7. Alignment and summary
 [`useSummary`](src/hooks/useSummary.ts) groups captures by slide, picks the longest capture as each slide's text, and attaches every speech segment whose timestamp falls inside that slide's time window (speech before the first capture goes to slide 1). [`textInference`](src/services/textInference.ts) then classifies the content (presentation, code, terminal, article, chat, spreadsheet, email, documentation) and extracts headings, key sentences, action items and topic clusters for the instant local summary.
@@ -235,6 +241,7 @@ Space isn't a concern: a 2-hour session takes well under 1 MB.
 | Screen video and frames | **Never leaves your browser.** OCR runs locally. |
 | OCR text, summaries, history | Stored only in this browser's IndexedDB, until you delete them ([details](#-session-history)). |
 | Microphone audio | Processed by the browser's speech recognition. **In Chrome and Edge this runs on the browser vendor's servers**, not on your device. |
+| Tab / screen audio | Captured from the share and transcribed **on this device** with Whisper. The first use downloads `onnx-community/whisper-base.en` from the Hugging Face Hub (`huggingface.co`, which may redirect to `hf.co` / Xet hosts) and caches it. The ONNX Runtime WASM files are served from this site, not a third-party CDN. The audio itself is not uploaded. |
 | Slide text and transcript (Claude on) | Sent **once per session, directly from your browser to Anthropic**, with your own API key ([details](#-whose-claude-account-is-used)). Never images, video or audio. Choose *On this device only* in Settings to keep slide text, transcripts and summaries on your device (speech recognition itself still uses your browser's service, see above). |
 | Your API key | Stored only in this browser: session storage by default (gone when the tab closes), or local storage if you tick *Remember on this device*. Sent only to `api.anthropic.com`. |
 
@@ -300,12 +307,12 @@ All the knobs, with where to change them:
 
 | | Screen capture + OCR | Speech transcription |
 |---|:---:|:---:|
-| Chrome / Edge (desktop) | ✅ | ✅ |
-| Safari | ✅ | ⚠️ limited |
-| Firefox | ✅ | ❌ |
+| Chrome / Edge (desktop) | ✅ | ✅ mic and tab audio |
+| Safari | ✅ | ⚠️ limited mic; tab audio usually unavailable |
+| Firefox | ✅ | ❌ mic; tab audio is unreliable |
 | Mobile browsers | ❌ (no screen capture) | — |
 
-Without speech recognition the app still works — you just get slides without the transcript.
+Without speech recognition the app still works — you just get slides without the transcript. Tab-audio transcription needs a desktop Chromium browser and a one-time model download. WebGPU is used when the browser exposes it; otherwise Whisper runs on WASM, which is slower.
 
 ---
 
@@ -315,10 +322,11 @@ Without speech recognition the app still works — you just get slides without t
 src/
   App.tsx                 Session orchestration: modes, start/stop, auto-save
   hooks/
-    useScreenCapture.ts   getDisplayMedia (tab-first picker)
+    useScreenCapture.ts   getDisplayMedia (tab-first picker, optional display audio)
     useFrameExtractor.ts  3 s sampling, change detection, downscaling
     useOCR.ts             OCR → cleaning → slide detection → entities
     useAudioCapture.ts    Web Speech API with auto-restart
+    useTabAudioCapture.ts Display-audio PCM → Whisper chunks
     useSummary.ts         Slide building, speech alignment, local + AI summary
     useSessionHistory.ts  History state over IndexedDB
   services/
@@ -329,6 +337,10 @@ src/
     entityExtractor.ts    Emails, phones, dates, numbers, proper nouns
     aiSettings.ts         Summary mode, user's API key (browser storage), model choice
     aiSummarizer.ts       Browser → Claude API with the user's key (loaded on demand)
+    audioSource.ts        Mic / Tab audio / Both, display-media constraints
+    pcmAudio.ts           Mono mix, resample to 16 kHz, RMS
+    speechChunker.ts      Utterance splitting for Whisper
+    whisperClient.ts      Worker client for on-device transcription
     sessionSignals.ts     Measured facts for Claude: time per slide, recurring terms, numbers
     sessionStorage.ts     IndexedDB persistence and search
     exportService.ts      Markdown / JSON export
@@ -342,8 +354,9 @@ src/
 | `npm run dev` | Vite dev server with hot reload |
 | `npm run build` | Type-check (`tsc -b`) and production build to `dist/` |
 | `npm run preview` | Serve the production build locally |
+| `npm test` | Unit tests for audio chunking, resampling and transcript merge |
 
-CI runs `npm ci && npm run build` on every push to `main` and every pull request.
+CI runs `npm ci`, `npm test` and `npm run build` on every push to `main` and every pull request.
 
 ---
 
@@ -366,14 +379,14 @@ Give your browser screen-recording permission: **System Settings → Privacy & S
 <details>
 <summary><b>"No audio" appears in the header</b></summary>
 
-Speech recognition isn't available (Firefox, some Safari versions) or microphone permission was denied. Use Chrome or Edge and allow the microphone. Screen OCR keeps working either way.
+Speech recognition isn't available (Firefox, some Safari versions), microphone permission was denied, or the share had no tab audio. Use Chrome or Edge, allow the microphone for **Mic** / **Both**, and tick **Also share tab audio** for **Tab audio** / **Both**. Screen OCR keeps working either way.
 
 </details>
 
 <details>
 <summary><b>The speaker on my call isn't transcribed</b></summary>
 
-Speech comes from the microphone, not the tab's audio. Play the call through speakers instead of headphones.
+Choose **Tab audio** or **Both**, share the call tab, and tick **Also share tab audio**. If the banner says the share has no audio, stop and start again with that box ticked. Window and entire-screen shares can capture system audio on some platforms (best on Windows); a browser tab is the most reliable source.
 
 </details>
 
@@ -407,7 +420,7 @@ Static slides are skipped by change detection, and the live panel only renders t
 **v0.1.0 (now): notes for every session.** Screen and speech capture, slide-change detection, slide-aligned transcripts, on-device summaries, and detailed Claude notes with your own key. See the [changelog](CHANGELOG.md).
 
 **Next: better capture**
-- [ ] Transcribe the shared tab's own audio on-device (Whisper), so background noise and the microphone don't matter, and remote speakers don't need speakers
+- [x] Transcribe the shared tab's own audio on-device (Whisper), so background noise and the microphone don't matter, and remote speakers don't need speakers
 - [ ] Chrome extension: one-click capture on Meet, Teams and other browser calls
 - [ ] Ignore website clutter (sidebars, recommendations, ads) and offer time-based chapters for videos
 - [ ] Speech language selection (currently `en-US`)
@@ -421,6 +434,7 @@ Static slides are skipped by change detection, and the live panel only renders t
 **Later**
 - [ ] Optional Claude vision for charts and small text on changed slides
 - [ ] Decide on optional sync between devices
+- [x] Unit tests for tab-audio chunking, resampling and transcript merge
 - [ ] Unit tests for cleaning, slide alignment and export
 
 ## 🤝 Contributing

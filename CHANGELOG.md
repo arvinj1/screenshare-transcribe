@@ -2,6 +2,15 @@
 
 All notable changes to DeckJot. This project uses [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Capture
+- Choose **Mic**, **Tab audio**, or **Both** for Screen+OCR sessions.
+- Shared tab or screen audio is captured with `getDisplayMedia` and transcribed on-device with Whisper (`onnx-community/whisper-base.en` via Transformers.js, WebGPU when available, otherwise WASM).
+- If the share has no audio track, a banner asks the user to tick “Also share tab audio”.
+- Microphone transcription still uses the Web Speech API. Tab-audio segments keep capture timestamps so they still align to the slide that was on screen.
+- Review fixes: stop/restart no longer leaks the previous session’s transcript, slide windows use frame capture time, 8-second cuts no longer repeat overlap, a crashed speech worker fails instead of hanging Stop, cancelling the share picker does not reopen it, Both mode drops duplicate mic/tab lines, the Whisper queue is bounded, ONNX WASM is served from this site, and resampling no longer drifts across worklet frames.
+
 ## [0.1.0] - 2026-10-24
 
 The first release, and the first under the name **DeckJot** (previously *Screen Share Transcribe*).

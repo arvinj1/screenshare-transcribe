@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import type { AppMode } from '../types'
+import type { AppMode, AudioSource } from '../types'
 import { isClaudeReady, maskKey, modelLabel, type AISettings } from '../services/aiSettings'
 import { detectSupport, startBlockedReason } from '../services/browserSupport'
+import { needsDisplayAudio, needsMic } from '../services/audioSource'
+import { AudioSourceToggle } from './AudioSourceToggle'
 
 const DETAILS_KEY = 'st-intro-details-hidden'
 
@@ -23,19 +25,22 @@ function writeDetailsHidden(hidden: boolean): void {
 
 interface IntroPanelProps {
   mode: AppMode
+  audioSource: AudioSource
+  onAudioSourceChange: (source: AudioSource) => void
   aiSettings: AISettings
   onStart: () => void
   onOpenSettings: () => void
 }
 
-export function IntroPanel({ mode, aiSettings, onStart, onOpenSettings }: IntroPanelProps) {
+export function IntroPanel({ mode, audioSource, onAudioSourceChange, aiSettings, onStart, onOpenSettings }: IntroPanelProps) {
   const [detailsHidden, setDetailsHidden] = useState(readDetailsHidden)
   const [support] = useState(detectSupport)
   const audioOnly = mode === 'audio-only'
   const claude = isClaudeReady(aiSettings)
   const blockedReason = startBlockedReason(mode, support)
   // Screen mode still works without speech, just with no transcript
-  const speechWarning = !audioOnly && support.screenCapture && !support.speech
+  const speechWarning = !audioOnly && support.screenCapture && needsMic(audioSource) && !support.speech
+  const tabAudio = !audioOnly && needsDisplayAudio(audioSource)
 
   const toggleDetails = () => {
     setDetailsHidden(prev => {
@@ -51,7 +56,12 @@ export function IntroPanel({ mode, aiSettings, onStart, onOpenSettings }: IntroP
         { title: 'Stop', body: 'Get a summary and transcript. Every session is saved to History.' },
       ]
     : [
-        { title: 'Start sharing', body: 'Pick the browser tab with your slides or call. Allow the microphone too.' },
+        {
+          title: 'Start sharing',
+          body: tabAudio
+            ? 'Pick the browser tab with your slides or call, and tick “Also share tab audio”.'
+            : 'Pick the browser tab with your slides or call. Allow the microphone too.',
+        },
         { title: 'Present or watch', body: 'Slide text and speech appear live, grouped by slide.' },
         { title: 'Stop', body: 'Get a summary, a slide-by-slide timeline and the transcript. Saved to History.' },
       ]
@@ -88,6 +98,18 @@ export function IntroPanel({ mode, aiSettings, onStart, onOpenSettings }: IntroP
         </div>
       )}
 
+      {!audioOnly && (
+        <div className="intro-audio-source">
+          <span className="intro-summary-label">Speech from:</span>
+          <AudioSourceToggle source={audioSource} onChange={onAudioSourceChange} />
+          <p className="intro-audio-hint">
+            {audioSource === 'mic' && 'Uses your microphone, same as before.'}
+            {audioSource === 'tab' && 'Transcribes the shared tab on this device. Tick “Also share tab audio” in the picker.'}
+            {audioSource === 'both' && 'Microphone plus the shared tab. Tick “Also share tab audio” to capture a remote speaker.'}
+          </p>
+        </div>
+      )}
+
       <div className="intro-actions">
         <button className="btn btn-start intro-start" onClick={onStart} disabled={blockedReason !== null}>
           {audioOnly ? 'Start Recording' : 'Start Sharing'}
@@ -120,7 +142,11 @@ export function IntroPanel({ mode, aiSettings, onStart, onOpenSettings }: IntroP
                 <li><strong>Share a tab, not a window.</strong> Windows and screens include toolbars and menus that come out as garbled text.</li>
               )}
               {!audioOnly && <li><strong>Bigger text reads better.</strong> Present full screen or zoom in.</li>}
-              <li><strong>Remote speaker?</strong> Speech comes from your microphone, so play the call through speakers, not headphones.</li>
+              {audioOnly ? (
+                <li><strong>Quiet room?</strong> Audio Only uses your microphone, so background noise can show up in the transcript.</li>
+              ) : (
+                <li><strong>Remote speaker?</strong> Choose <strong>Tab audio</strong> or <strong>Both</strong>, then tick “Also share tab audio” in the share picker. Headphones are fine.</li>
+              )}
               <li><strong>Long session?</strong> Everything is kept, but after 30 minutes consider stopping and starting fresh.</li>
             </ul>
           </div>
@@ -129,7 +155,8 @@ export function IntroPanel({ mode, aiSettings, onStart, onOpenSettings }: IntroP
             <ul>
               <li><strong>Your screen never leaves this browser.</strong> Slide text is read here, on your computer.</li>
               <li><strong>Sessions are saved in this browser</strong> only. Open History to search, rename, export or delete them.</li>
-              <li><strong>Speech:</strong> Chrome and Edge send microphone audio to their own speech service to transcribe it.</li>
+              <li><strong>Microphone speech:</strong> Chrome and Edge send microphone audio to their own speech service to transcribe it.</li>
+              <li><strong>Tab audio:</strong> Transcribed on this device with a Whisper model. The first use downloads the model; the audio itself is not uploaded.</li>
               <li>
                 <strong>Claude summaries are optional.</strong> When on, the text of the session is sent once, directly to
                 Anthropic with your own key.

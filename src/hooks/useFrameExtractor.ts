@@ -6,7 +6,7 @@ const MAX_FRAME_WIDTH = 1920
 
 interface UseFrameExtractorOptions {
   intervalMs?: number
-  onFrame: (canvas: HTMLCanvasElement) => void
+  onFrame: (canvas: HTMLCanvasElement, capturedAt: number) => void
   /** When true, scheduled frames are skipped so OCR work never piles up. */
   isBusy?: boolean
 }
@@ -66,7 +66,7 @@ export function useFrameExtractor(
     const ctx = canvas.getContext('2d')
     if (ctx) {
       ctx.drawImage(videoElement, 0, 0, canvas.width, canvas.height)
-      onFrame(canvas)
+      onFrame(canvas, Date.now())
     }
   }, [videoElement, onFrame])
 
