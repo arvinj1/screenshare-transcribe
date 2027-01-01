@@ -276,8 +276,8 @@ export function SettingsPanel({ settings, onSave, onForgetKey, onClose }: Settin
               <section className="settings-section">
                 <h3>What gets sent</h3>
                 <p className="settings-help">
-                  Once per session, when you stop: the text read from your slides and the speech transcript. Never
-                  screen images, video or audio.
+                  During the session, new slide text and transcript are sent to update the live mind map. When you stop,
+                  the session text is sent again for the summary. Never screen images, video or audio.
                 </p>
               </section>
             </>

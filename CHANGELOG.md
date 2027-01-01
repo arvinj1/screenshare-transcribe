@@ -4,6 +4,9 @@ All notable changes to DeckJot. This project uses [semantic versioning](https://
 
 ## [Unreleased]
 
+### Mind map
+- A live mind map builds topics from slide text and the transcript during a session. With a Claude key, only new text plus the current map is sent for each update. Without a key, a rougher on-device keyword map is used. Nodes link back to the slide or transcript moment, and the map can be exported as SVG, PNG, or Markdown.
+
 ### Capture
 - Choose **Mic**, **Tab audio**, or **Both** for Screen+OCR sessions.
 - Shared tab or screen audio is captured with `getDisplayMedia` and transcribed on-device with Whisper (`onnx-community/whisper-base.en` via Transformers.js, WebGPU when available, otherwise WASM).

@@ -12,6 +12,7 @@ import { useSummary } from './hooks/useSummary'
 import { useAudioCapture } from './hooks/useAudioCapture'
 import { useTabAudioCapture } from './hooks/useTabAudioCapture'
 import { useSessionHistory } from './hooks/useSessionHistory'
+import { useMindMap } from './hooks/useMindMap'
 import { loadAISettings, saveAISettings, forgetApiKey, type AISettings } from './services/aiSettings'
 import {
   loadAudioSource,
@@ -24,7 +25,8 @@ import {
 import { getWhisperClient } from './services/whisperClient'
 import { isDuplicateAcrossSources } from './services/transcriptText'
 import { SessionTranscript } from './services/sessionTranscript'
-import type { AppMode, AudioSegment, SavedSession } from './types'
+import { DEMO_SLIDES, DEMO_SPEECH, demoSlide, demoSpeech } from './demo/mindMapDemo'
+import type { AppMode, AudioSegment, OCRResult, SavedSession } from './types'
 
 const LONG_SESSION_WARNING_MS = 30 * 60 * 1000
 
@@ -61,8 +63,38 @@ function App() {
     stopTabAudio,
   } = useTabAudioCapture()
   const { sessions, storageError, saveSession, renameSession, deleteSession } = useSessionHistory()
+  const demoMode = new URLSearchParams(window.location.search).get('demo') === 'mindmap'
+  const [demoResults, setDemoResults] = useState<OCRResult[]>([])
+  const [demoAudio, setDemoAudio] = useState<AudioSegment[]>([])
+  const liveResults = demoMode ? demoResults : results
+  const liveAudio = demoMode ? demoAudio : audioSegments
+  const mindMapActive = demoMode || isSharing || isRecordingAudio
+  const { map: mindMap, status: mindMapStatus, error: mindMapError, resetMap } = useMindMap(
+    mindMapActive,
+    liveResults,
+    liveAudio,
+    aiSettings,
+  )
 
-  const isActive = isSharing || isRecordingAudio
+  useEffect(() => {
+    if (!demoMode) return
+    resetMap()
+    setDemoResults([])
+    setDemoAudio([])
+    const started = Date.now()
+    const timers = [
+      window.setTimeout(() => setDemoResults([demoSlide(1, DEMO_SLIDES[0].text, started + 500)]), 400),
+      window.setTimeout(() => setDemoAudio([demoSpeech(0, DEMO_SPEECH[0], started + 1200)]), 1200),
+      window.setTimeout(() => setDemoResults(prev => [...prev, demoSlide(2, DEMO_SLIDES[1].text, started + 4000)]), 4000),
+      window.setTimeout(() => setDemoAudio(prev => [...prev, demoSpeech(1, DEMO_SPEECH[1], started + 5200)]), 5200),
+      window.setTimeout(() => setDemoAudio(prev => [...prev, demoSpeech(2, DEMO_SPEECH[2], started + 7000)]), 7000),
+      window.setTimeout(() => setDemoResults(prev => [...prev, demoSlide(3, DEMO_SLIDES[2].text, started + 9000)]), 9000),
+      window.setTimeout(() => setDemoAudio(prev => [...prev, demoSpeech(3, DEMO_SPEECH[3], started + 10500)]), 10500),
+    ]
+    return () => timers.forEach(timer => window.clearTimeout(timer))
+  }, [demoMode, resetMap])
+
+  const isActive = demoMode || isSharing || isRecordingAudio
   const isListening = micListening || tabListening
   // Explain the app on the page itself until there's something to show
   const showIntro = !isActive && results.length === 0 && audioSegments.length === 0
@@ -192,12 +224,13 @@ function App() {
   const handleStartAudioOnly = useCallback(() => {
     audioOnlyStartRef.current = Date.now()
     sessionSavedRef.current = false
+    resetMap()
     const generation = sessionTranscriptRef.current.start()
     audioSegmentsRef.current = []
     setAudioSegments([])
     setIsRecordingAudio(true)
     startAudio(rememberSegmentForSession(generation))
-  }, [startAudio, rememberSegmentForSession])
+  }, [startAudio, rememberSegmentForSession, resetMap])
 
   // Audio-only mode: stop recording
   const handleStopAudioOnly = useCallback(() => {
@@ -213,6 +246,7 @@ function App() {
       // Finish the previous tab-audio flush before clearing the transcript,
       // otherwise a late line from that session lands in the new one.
       await stopTabAudio()
+      resetMap()
       sessionTranscriptRef.current.start()
       summaryHandledRef.current = false
       sessionSavedRef.current = false
@@ -220,7 +254,7 @@ function App() {
       setAudioSegments([])
       await startCapture({ captureAudio: needsDisplayAudio(audioSource) })
     })()
-  }, [startCapture, stopTabAudio, audioSource])
+  }, [startCapture, stopTabAudio, audioSource, resetMap])
 
   // Screen-ocr mode: stop sharing
   const handleStop = useCallback(() => {
@@ -239,10 +273,11 @@ function App() {
       setViewingSaved(null)
     } else {
       clearResults()
+      resetMap()
       audioSegmentsRef.current = []
       setAudioSegments([])
     }
-  }, [clearSummary, clearResults, viewingSaved])
+  }, [clearSummary, clearResults, viewingSaved, resetMap])
 
   const handleOpenSession = useCallback((session: SavedSession) => {
     setViewingSaved(session)
@@ -322,9 +357,12 @@ function App() {
           mode={mode}
           isActive={isActive}
           mediaStream={mediaStream}
-          ocrResults={results}
-          audioSegments={audioSegments}
+          ocrResults={liveResults}
+          audioSegments={liveAudio}
           isProcessing={isProcessing}
+          mindMap={mindMap}
+          mindMapStatus={mindMapStatus}
+          mindMapError={mindMapError}
         />
       )}
 
