@@ -23,6 +23,7 @@ import {
 } from './services/audioSource'
 import { getWhisperClient } from './services/whisperClient'
 import { isDuplicateAcrossSources } from './services/transcriptText'
+import { SessionTranscript } from './services/sessionTranscript'
 import type { AppMode, AudioSegment, SavedSession } from './types'
 
 const LONG_SESSION_WARNING_MS = 30 * 60 * 1000
@@ -44,7 +45,7 @@ function App() {
   const prevSharingRef = useRef(false)
   const sessionSavedRef = useRef(false)
   const audioSegmentsRef = useRef<AudioSegment[]>([])
-  const sessionGenerationRef = useRef(0)
+  const sessionTranscriptRef = useRef(new SessionTranscript())
 
   const { mediaStream, isSharing, hasDisplayAudio, error, startCapture, stopCapture } = useScreenCapture()
   const { results, isProcessing, slideCount, sessionStart, processFrame, clearResults } = useOCR()
@@ -81,7 +82,7 @@ function App() {
 
   const rememberSegmentForSession = useCallback((generation: number) => {
     return (segment: AudioSegment) => {
-      if (generation !== sessionGenerationRef.current) return
+      if (sessionTranscriptRef.current.accept(generation, segment) === null) return
       rememberSegment(segment)
     }
   }, [rememberSegment])
@@ -135,7 +136,7 @@ function App() {
   // Start the chosen speech source when screen sharing starts (screen-ocr mode only)
   useEffect(() => {
     if (isSharing && mode === 'screen-ocr') {
-      const onSegment = rememberSegmentForSession(sessionGenerationRef.current)
+      const onSegment = rememberSegmentForSession(sessionTranscriptRef.current.current())
       if (needsMic(audioSource)) {
         startAudio(onSegment)
       }
@@ -191,11 +192,11 @@ function App() {
   const handleStartAudioOnly = useCallback(() => {
     audioOnlyStartRef.current = Date.now()
     sessionSavedRef.current = false
-    sessionGenerationRef.current += 1
+    const generation = sessionTranscriptRef.current.start()
     audioSegmentsRef.current = []
     setAudioSegments([])
     setIsRecordingAudio(true)
-    startAudio(rememberSegmentForSession(sessionGenerationRef.current))
+    startAudio(rememberSegmentForSession(generation))
   }, [startAudio, rememberSegmentForSession])
 
   // Audio-only mode: stop recording
@@ -212,7 +213,7 @@ function App() {
       // Finish the previous tab-audio flush before clearing the transcript,
       // otherwise a late line from that session lands in the new one.
       await stopTabAudio()
-      sessionGenerationRef.current += 1
+      sessionTranscriptRef.current.start()
       summaryHandledRef.current = false
       sessionSavedRef.current = false
       audioSegmentsRef.current = []

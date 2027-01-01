@@ -36,8 +36,6 @@ type ProgressEvent = {
   message?: string
 }
 
-const STOP_WAIT_MS = 180_000
-
 export class WhisperClient {
   private worker: WhisperWorkerLike | null = null
   private pending = new Map<string, Pending>()
@@ -241,12 +239,7 @@ export function disposeWhisperClient(): void {
   shared?.dispose()
 }
 
-export function waitForQueue(queue: Promise<void>, timeoutMs = STOP_WAIT_MS): Promise<void> {
-  return new Promise(resolve => {
-    const timer = setTimeout(resolve, timeoutMs)
-    void queue.finally(() => {
-      clearTimeout(timer)
-      resolve()
-    })
-  })
+/** Wait until queued transcription finishes. A timeout must not abandon captured audio. */
+export function waitForQueue(queue: Promise<void>): Promise<void> {
+  return queue.then(() => undefined, () => undefined)
 }

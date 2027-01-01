@@ -116,6 +116,59 @@ describe('useTabAudioCapture', () => {
     expect(second).toContain('second session')
   })
 
+  it('keeps the tab transcript when stop happens during a model download longer than 12 seconds', async () => {
+    vi.useFakeTimers()
+    load.mockImplementation(() => new Promise(resolve => setTimeout(resolve, 12_500)))
+    transcribe.mockImplementation(async () => {
+      await load.mock.results[load.mock.results.length - 1]?.value
+      return { text: 'downloaded speech', chunks: [{ text: 'downloaded speech', timestamp: [0, 1] }] }
+    })
+
+    const lines: string[] = []
+    const { result } = renderHook(() => useTabAudioCapture())
+    await act(async () => {
+      await result.current.startTabAudio(audioStream(), segment => lines.push(segment.text))
+    })
+    speak(worklets[worklets.length - 1], 1500)
+
+    let stopped = false
+    const stopping = result.current.stopTabAudio().then(() => {
+      stopped = true
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12_000)
+    })
+    expect(stopped).toBe(false)
+    expect(lines).toEqual([])
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_000)
+      await stopping
+    })
+    expect(lines).toContain('downloaded speech')
+    vi.useRealTimers()
+  })
+
+  it('does not show Transcription cancelled when the user stops during startup', async () => {
+    let rejectLoad: ((error: Error) => void) | undefined
+    load.mockImplementation(() => new Promise((_resolve, reject) => {
+      rejectLoad = reject
+    }))
+    dispose.mockImplementation(() => {
+      rejectLoad?.(new Error('Transcription cancelled'))
+    })
+
+    const { result } = renderHook(() => useTabAudioCapture())
+    await act(async () => {
+      await result.current.startTabAudio(audioStream(), () => {})
+    })
+    await act(async () => {
+      await result.current.stopTabAudio()
+    })
+
+    expect(result.current.tabAudioError).toBeNull()
+  })
+
   it('emits a transcript line and disposes the worker when the session stops', async () => {
     const lines: AudioSegment[] = []
     const { result } = renderHook(() => useTabAudioCapture())
