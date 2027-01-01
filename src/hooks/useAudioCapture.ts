@@ -77,6 +77,7 @@ export function useAudioCapture(): UseAudioCaptureReturn {
           text: transcript,
           isFinal: result.isFinal,
           confidence: result[0].confidence,
+          source: 'mic',
         }
 
         onSegmentRef.current?.(segment)

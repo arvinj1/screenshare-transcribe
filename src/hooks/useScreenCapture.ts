@@ -1,20 +1,28 @@
 import { useState, useCallback, useRef } from 'react'
+import { displayMediaOptions, streamHasAudio } from '../services/audioSource'
+
+interface StartCaptureOptions {
+  captureAudio?: boolean
+}
 
 interface UseScreenCaptureReturn {
   mediaStream: MediaStream | null
   isSharing: boolean
+  hasDisplayAudio: boolean
   error: string | null
-  startCapture: () => Promise<void>
+  startCapture: (options?: StartCaptureOptions) => Promise<void>
   stopCapture: () => void
 }
 
 export function useScreenCapture(): UseScreenCaptureReturn {
   const [mediaStream, setMediaStream] = useState<MediaStream | null>(null)
   const [isSharing, setIsSharing] = useState(false)
+  const [hasDisplayAudio, setHasDisplayAudio] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
 
-  const startCapture = useCallback(async () => {
+  const startCapture = useCallback(async (options: StartCaptureOptions = {}) => {
+    const captureAudio = Boolean(options.captureAudio)
     try {
       setError(null)
 
@@ -25,22 +33,33 @@ export function useScreenCapture(): UseScreenCaptureReturn {
       // Open the picker on browser tabs: tab capture has no browser toolbars,
       // tab strip, or OS menu bar for OCR to misread. Users can still pick a
       // window or the whole screen. Hide this app's own tab from the list.
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: {
-          displaySurface: 'browser',
-        },
-        audio: false,
-        selfBrowserSurface: 'exclude',
-      } as DisplayMediaStreamOptions)
+      let stream: MediaStream
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(captureAudio))
+      } catch (err) {
+        // Some browsers reject audio constraints on getDisplayMedia. Retry
+        // video-only so OCR still works, then report the missing audio.
+        if (!captureAudio) throw err
+        stream = await navigator.mediaDevices.getDisplayMedia(displayMediaOptions(false))
+      }
 
       streamRef.current = stream
       setMediaStream(stream)
+      setHasDisplayAudio(streamHasAudio(stream))
       setIsSharing(true)
 
-      stream.getVideoTracks()[0].onended = () => {
+      const stopAll = () => {
         setIsSharing(false)
         setMediaStream(null)
+        setHasDisplayAudio(false)
         streamRef.current = null
+      }
+
+      stream.getVideoTracks()[0].onended = stopAll
+      for (const track of stream.getAudioTracks()) {
+        track.onended = () => {
+          setHasDisplayAudio(streamHasAudio(streamRef.current))
+        }
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to start screen capture'
@@ -51,6 +70,7 @@ export function useScreenCapture(): UseScreenCaptureReturn {
       }
       setIsSharing(false)
       setMediaStream(null)
+      setHasDisplayAudio(false)
     }
   }, [])
 
@@ -60,12 +80,14 @@ export function useScreenCapture(): UseScreenCaptureReturn {
       streamRef.current = null
     }
     setMediaStream(null)
+    setHasDisplayAudio(false)
     setIsSharing(false)
   }, [])
 
   return {
     mediaStream,
     isSharing,
+    hasDisplayAudio,
     error,
     startCapture,
     stopCapture,

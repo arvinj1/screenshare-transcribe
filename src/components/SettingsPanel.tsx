@@ -155,7 +155,7 @@ export function SettingsPanel({ settings, onSave, onForgetKey, onClose }: Settin
               <input type="radio" name="mode" checked={mode === 'local'} onChange={() => setMode('local')} />
               <span>
                 <strong>On this device only</strong> — free; summaries are written here, and no session text is sent for summarizing.
-                <span className="settings-hint"> (Chrome and Edge still send microphone audio to their own speech service to transcribe it.)</span>
+                <span className="settings-hint"> (Microphone speech in Chrome and Edge still uses the browser’s speech service. Tab audio is transcribed on this device.)</span>
               </span>
             </label>
             <label className={`settings-choice ${mode === 'claude' ? 'settings-choice-active' : ''}`}>

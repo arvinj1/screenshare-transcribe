@@ -1,6 +1,7 @@
 import { useState, useCallback, useRef } from 'react'
 import type { OCRResult, AudioSegment, SessionSummary, SlideSummary, AIStatus } from '../types'
 import { extractKeywords } from '../services/textCleaner'
+import { finalTranscript, sortSegmentsByTime } from '../services/transcriptText'
 import { inferFromText } from '../services/textInference'
 import { isClaudeReady, CLIENT_LOAD_ERROR, type AISettings } from '../services/aiSettings'
 import type { AIResult } from '../services/aiSummarizer'
@@ -57,7 +58,7 @@ function buildSlides(results: OCRResult[], audioSegments: AudioSegment[] = [], s
       : Infinity
 
     // Gather audio segments that fall within this slide's time range
-    const finalSegments = audioSegments.filter(s => s.isFinal)
+    const finalSegments = sortSegmentsByTime(audioSegments.filter(s => s.isFinal))
     const slideAudio = finalSegments
       .filter(s => s.timestamp >= slideStart && s.timestamp < slideEnd)
       .map(s => s.text)
@@ -79,7 +80,7 @@ function buildSlides(results: OCRResult[], audioSegments: AudioSegment[] = [], s
   // Assign any audio that occurred before the first slide
   if (slides.length > 0 && results.length > 0) {
     const firstSlideStart = results[0].timestamp // results are chronological
-    const preAudio = audioSegments
+    const preAudio = sortSegmentsByTime(audioSegments)
       .filter(s => s.isFinal && s.timestamp < firstSlideStart)
       .map(s => s.text)
       .join(' ')
@@ -154,10 +155,7 @@ export function useSummary(aiSettings: AISettings): UseSummaryReturn {
 
   const generateSummary = useCallback((results: OCRResult[], sessionStart: number | null, audioSegments: AudioSegment[] = []) => {
     generationRef.current += 1
-    const audioTranscript = audioSegments
-      .filter(s => s.isFinal)
-      .map(s => s.text)
-      .join(' ')
+    const audioTranscript = finalTranscript(audioSegments)
     const audioWordCount = audioTranscript.length > 0
       ? audioTranscript.split(/\s+/).filter(w => w.length > 0).length
       : 0

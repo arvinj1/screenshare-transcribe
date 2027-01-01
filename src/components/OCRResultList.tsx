@@ -1,5 +1,6 @@
 import { useEffect, useRef, useMemo } from 'react'
 import type { OCRResult, AudioSegment } from '../types'
+import { sortSegmentsByTime } from '../services/transcriptText'
 
 // The live panel only renders the most recent slides so long sessions stay
 // responsive; the summary and export still cover the whole session.
@@ -21,7 +22,7 @@ export function OCRResultList({ results, audioSegments, isProcessing }: OCRResul
   const containerRef = useRef<HTMLDivElement>(null)
 
   const { preAudio, slideGroups } = useMemo(() => {
-    const finalAudio = audioSegments.filter(s => s.isFinal)
+    const finalAudio = sortSegmentsByTime(audioSegments.filter(s => s.isFinal))
 
     if (results.length === 0) {
       return {
