@@ -5,6 +5,7 @@ import { SummaryView } from './components/SummaryView'
 import { SessionHistory } from './components/SessionHistory'
 import { IntroPanel } from './components/IntroPanel'
 import { SettingsPanel } from './components/SettingsPanel'
+import { DesktopWaitlistBanner } from './components/DesktopWaitlistBanner'
 import { useScreenCapture } from './hooks/useScreenCapture'
 import { useOCR } from './hooks/useOCR'
 import { useFrameExtractor } from './hooks/useFrameExtractor'
@@ -24,6 +25,7 @@ import {
 import { getWhisperClient } from './services/whisperClient'
 import { isDuplicateAcrossSources } from './services/transcriptText'
 import { SessionTranscript } from './services/sessionTranscript'
+import { dismissDesktopWaitlist, isDesktopWaitlistDismissed } from './services/desktopWaitlist'
 import type { AppMode, AudioSegment, SavedSession } from './types'
 
 const LONG_SESSION_WARNING_MS = 30 * 60 * 1000
@@ -39,6 +41,7 @@ function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [aiSettings, setAISettings] = useState<AISettings>(loadAISettings)
   const [longSession, setLongSession] = useState(false)
+  const [waitlistDismissed, setWaitlistDismissed] = useState(isDesktopWaitlistDismissed)
   const [viewingSaved, setViewingSaved] = useState<SavedSession | null>(null)
   const audioOnlyStartRef = useRef<number | null>(null)
   const summaryHandledRef = useRef(false)
@@ -260,6 +263,11 @@ function App() {
     setAISettings(prev => ({ ...prev, apiKey: '' }))
   }, [])
 
+  const handleDismissWaitlist = useCallback(() => {
+    dismissDesktopWaitlist()
+    setWaitlistDismissed(true)
+  }, [])
+
   // Dispatch start/stop based on mode
   const handleStart = mode === 'audio-only' ? handleStartAudioOnly : handleStartSharing
   const handleStopDispatch = mode === 'audio-only' ? handleStopAudioOnly : handleStop
@@ -283,6 +291,10 @@ function App() {
         onStart={handleStart}
         onStop={handleStopDispatch}
       />
+
+      {!waitlistDismissed && !isActive && (
+        <DesktopWaitlistBanner onDismiss={handleDismissWaitlist} />
+      )}
 
       {error && (
         <div className="error-banner">
