@@ -193,6 +193,102 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+.ocr-panel-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.ocr-panel-tabs button {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 0.35rem 0.7rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ocr-panel-tabs button.active {
+  background: var(--accent);
+  color: white;
+}
+
+.mind-map-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.mind-map-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.mind-map-source,
+.mind-map-empty,
+.mind-map-error {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.mind-map-error {
+  color: #ffd97a;
+}
+
+.mind-map-exports {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.mind-map-exports button {
+  border: 1px solid var(--border);
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+}
+
+.mind-map-svg {
+  width: 100%;
+  flex: 1;
+  min-height: 280px;
+  overflow: auto;
+  background: var(--bg-primary);
+  border-radius: 8px;
+}
+
+.mind-map-edge {
+  stroke: #4b5563;
+  stroke-width: 1.5;
+  transition: x1 0.45s ease, y1 0.45s ease, x2 0.45s ease, y2 0.45s ease;
+}
+
+.mind-map-node {
+  cursor: pointer;
+  transition: transform 0.45s ease;
+}
+
+.mind-map-node circle {
+  fill: #646cff;
+}
+
+.mind-map-node text {
+  fill: #f3f4f6;
+  font-size: 12px;
+}
+
+.slide-card-focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* OCR Results */
 .ocr-result-list {
   flex: 1;

@@ -158,8 +158,8 @@ export function IntroPanel({ mode, audioSource, onAudioSourceChange, aiSettings,
               <li><strong>Microphone speech:</strong> Chrome and Edge send microphone audio to their own speech service to transcribe it.</li>
               <li><strong>Tab audio:</strong> Transcribed on this device with a Whisper model. The first use downloads the model; the audio itself is not uploaded.</li>
               <li>
-                <strong>Claude summaries are optional.</strong> When on, the text of the session is sent once, directly to
-                Anthropic with your own key.
+                <strong>Claude is optional.</strong> When a key is set, new slide text and transcript are sent to
+                Anthropic during the session to update the mind map, and the session text is sent again at the end for the summary.
               </li>
             </ul>
           </div>

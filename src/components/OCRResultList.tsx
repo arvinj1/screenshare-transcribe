@@ -16,9 +16,11 @@ interface OCRResultListProps {
   results: OCRResult[]
   audioSegments: AudioSegment[]
   isProcessing: boolean
+  focusSlide?: number | null
+  focusTimestamp?: number | null
 }
 
-export function OCRResultList({ results, audioSegments, isProcessing }: OCRResultListProps) {
+export function OCRResultList({ results, audioSegments, isProcessing, focusSlide = null, focusTimestamp = null }: OCRResultListProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   const { preAudio, slideGroups } = useMemo(() => {
@@ -71,10 +73,18 @@ export function OCRResultList({ results, audioSegments, isProcessing }: OCRResul
   }, [results, audioSegments])
 
   useEffect(() => {
+    if (focusSlide !== null) {
+      document.getElementById(`slide-${focusSlide}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    if (focusTimestamp !== null) {
+      document.getElementById(`speech-${focusTimestamp}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
     if (containerRef.current) {
       containerRef.current.scrollTop = containerRef.current.scrollHeight
     }
-  }, [slideGroups, audioSegments])
+  }, [slideGroups, audioSegments, focusSlide, focusTimestamp])
 
   const hiddenSlideCount = Math.max(0, slideGroups.length - MAX_VISIBLE_SLIDES)
   const visibleSlideGroups = hiddenSlideCount > 0 ? slideGroups.slice(hiddenSlideCount) : slideGroups
@@ -118,7 +128,7 @@ export function OCRResultList({ results, audioSegments, isProcessing }: OCRResul
 
       {/* Slide-grouped cards */}
       {visibleSlideGroups.map(group => (
-        <div key={group.slideNumber} className="slide-card">
+        <div key={group.slideNumber} id={`slide-${group.slideNumber}`} className={`slide-card ${focusSlide === group.slideNumber ? 'slide-card-focus' : ''}`}>
           <div className="slide-card-header">
             <span className="slide-card-label">Slide {group.slideNumber}</span>
           </div>
@@ -127,7 +137,7 @@ export function OCRResultList({ results, audioSegments, isProcessing }: OCRResul
             <div className="slide-card-audio">
               <div className="slide-card-audio-heading">What was said</div>
               {group.audioSegments.map(seg => (
-                <div key={seg.id} className="slide-card-audio-line">
+                <div key={seg.id} id={`speech-${seg.timestamp}`} className="slide-card-audio-line">
                   <span className="audio-badge">Audio</span>
                   <span className="slide-card-audio-text">{seg.text}</span>
                 </div>
